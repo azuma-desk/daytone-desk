@@ -1,4 +1,4 @@
-import {DAY, day, midnight} from "./model.mjs?v=20261218f";
+import {DAY, day, midnight} from "./model.mjs?v=20261218g";
 
 const agenda = [
   [9, 0, 30, "凪野工務店｜見学会広告の定例", "オンライン"],

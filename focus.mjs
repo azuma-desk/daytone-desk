@@ -1,5 +1,5 @@
-import {day} from "./model.mjs?v=20261218f";
-import {deadline, todayRecord} from "./focus-model.mjs?v=20261218f";
+import {day} from "./model.mjs?v=20261218g";
+import {deadline, todayRecord} from "./focus-model.mjs?v=20261218g";
 
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
@@ -66,7 +66,6 @@ function renderDial() {
   const quick = $("quickFocus");
   quick.textContent = focusMinutes > 0 ? formatMinutes(focusMinutes) + "集中する" : "ダイヤルで時間を設定";
   quick.disabled = focusMinutes === 0;
-  $("dialHint").hidden = focusMinutes > 0 || Boolean(read(activeKey));
   dialArea.setAttribute("aria-valuenow", String(focusMinutes));
   dialArea.setAttribute("aria-valuetext", formatMinutes(focusMinutes));
   if (!read(activeKey)) $("focusDigits").textContent = formatMinutes(focusMinutes);

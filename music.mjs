@@ -130,7 +130,15 @@ function openPicker() {
   $("musicPanel").showModal();
 }
 $("musicToggle").onclick = openPicker;
-$("recordLink").onclick = openPicker;
+// Tapping the card (outside its buttons) opens Apple Music.
+function openAppleMusic() { location.href = "https://music.apple.com/jp/"; }
+$("recordLink").onclick = openAppleMusic;
+$("recordLink").setAttribute("aria-label", "Apple Musicを開く");
+$("musicCard").addEventListener("click", e => {
+  if (e.target.closest("button")) return;
+  openAppleMusic();
+});
+$("musicCard").style.cursor = "pointer";
 $("musicClose").onclick = () => $("musicPanel").close();
 $("musicForm").onsubmit = e => { e.preventDefault(); playLink($("musicURL").value); };
 $("musicRecent").onchange = e => { if (e.target.value) playLink(e.target.value); };
