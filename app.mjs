@@ -1,18 +1,32 @@
 import {ownerSetup,siteConfig} from "./config.mjs";
 import {DAY,day,clock,midnight,mins,estimate,nextEvent,dueTasks,suggestion,groups,scheduleAllocation,weekly} from "./model.mjs";
 import {demoData,saveDemoTasks} from "./demo.mjs";
-import * as G from "./google.mjs";import {memoPanel,recording,release} from "./memos.mjs";
+import * as G from "./google.mjs";import {loadIcloud,savedPassphrase,storePassphrase} from "./icloud.mjs";import {memoPanel,recording,release} from "./memos.mjs";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeLink=(url,label)=>{try{let u=new URL(url);if(u.protocol!=="https:")return "";return '<a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>'}catch{return ""}};
 const paths={calendar:"M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5",check:"M4 12l5 5L20 6",plus:"M12 4v16 M4 12h16",mic:"M9 6a3 3 0 016 0v6a3 3 0 01-6 0z M5 11v1a7 7 0 0014 0v-1 M12 19v3 M8 22h8",folder:"M3 7V5h7l2 3h9v12H3z"};document.querySelectorAll("[data-icon]").forEach(i=>i.innerHTML='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i.dataset.icon]+'"/></svg>');
-const empty=()=>({events:[],tasks:[],lists:[]});let mode=(localStorage.getItem("desk-mode") || (localStorage.getItem("desk-client")?"google":"local"));
+const empty=()=>({events:[],tasks:[],lists:[]});let mode=(localStorage.getItem("desk-mode") || "icloud");
 function localData(){try{return {events:[],tasks:JSON.parse(localStorage.getItem("desk-tasks")||"[]"),lists:[{id:"local",title:"この端末"}]}}catch{return empty()}}
 let personalMode=mode;
 const demoPreference=localStorage.getItem("desk-show-demo");
-if(demoPreference==="on" || (demoPreference===null && mode==="local" && !localData().tasks.length))mode="demo";
+if(demoPreference==="on")mode="demo";
 const initialData=m=>m==="demo"?demoData():m==="local"?localData():empty();
 let data=initialData(mode),version=0,busy=false,writing=false,refreshed={},errors={},modal="",clientId=localStorage.getItem("desk-client")||"",googleReady=false,weatherAt=0,displayDay=day();
+let icloudUpdatedAt=null,icloudError="";
+async function loadIcloudData(){
+  if(mode!=="icloud"||busy)return;
+  if(!savedPassphrase()){icloudError="要合言葉";render();return}
+  busy=true;render();
+  try{const result=await loadIcloud();data={events:result.events,tasks:result.tasks,lists:result.lists};icloudUpdatedAt=result.updatedAt;icloudError="";stateMsg("iCloud同期済み · 予定 "+data.events.length+"件 ／ 未完了タスク "+data.tasks.filter(t=>!t.completed).length+"件")}
+  catch(e){icloudError=e.message;stateMsg(e.message)}
+  busy=false;render();
+}
+function icloudSettings(){
+  openModal("iCloud連携",'<p class="setup-intro">MuseがiPhoneのカレンダーとリマインダーを読み、暗号化してこのデスクへ届けます。表示専用で、完了や追加はiPhone側で行ってください。</p><label class="field">合言葉<input id="icloudPass" type="password" autocomplete="off" placeholder="最初に1回だけ入力"></label><button class="primaryaction" id="icloudSave">保存して読み込む</button><p class="note">合言葉はこの端末にだけ保存されます。</p>');
+  $("icloudPass").value=savedPassphrase();
+  $("icloudSave").onclick=async()=>{const pass=$("icloudPass").value.trim();if(!pass){modalMsg("合言葉を入力してください。");return}storePassphrase(pass);changeMode("icloud");closeModal();await loadIcloudData()};
+}
 function changeMode(m){version++;mode=m;busy=false;
   localStorage.setItem("desk-show-demo",m==="demo"?"on":"off");
   if(m!=="demo"){personalMode=m;localStorage.setItem("desk-mode",m);if(m==="local")G.forget()}
@@ -24,7 +38,7 @@ $("close").onclick=closeModal;$("dialog").oncancel=e=>{if(recording()||writing){
 function travelKey(e){return "desk-travel-"+mode+"-"+e.id}
 function travel(e){const v=localStorage.getItem(travelKey(e));return v==="off"?null:v!==null?Number(v):null}
 function eventRow(e,now){const different=day(e.start)!==day(now);return (different?day(e.start).slice(5).replace("-","/")+" ":"")+(e.allDay?"終日":clock(e.start))}
-function taskRows(list,all=false){if(!list.length)return '<p class="empty">'+(mode==="google"&&!refreshed.tasks?"接続後にタスクを表示します。":"対象のタスクはありません。")+"</p>";return list.map(t=>{const i=data.tasks.indexOf(t),n=estimate(t);return '<div class="item"><button class="tick" data-task="'+i+'" aria-label="'+esc(t.title+"を完了")+'" '+(writing||busy||Boolean(t.completed)||mode==="google"&&!G.signedIn()?"disabled":"")+'><span>'+(t.completed?"✓":"")+'</span></button><span class="taskname">'+esc(t.title)+'</span><small>'+esc([all?t.due:"",n?n+"分":""].filter(Boolean).join(" · "))+'</small>'+(t.completed?'':'<button class="task-focus smallbtn" data-task-focus="'+i+'" aria-label="'+esc(t.title+"に25分集中")+'">集中</button>')+'</div>'}).join("")}
+function taskRows(list,all=false){if(!list.length)return '<p class="empty">'+(mode==="google"&&!refreshed.tasks?"接続後にタスクを表示します。":"対象のタスクはありません。")+"</p>";return list.map(t=>{const i=data.tasks.indexOf(t),n=estimate(t);return '<div class="item"><button class="tick" data-task="'+i+'" aria-label="'+esc(t.title+"を完了")+'" '+(writing||busy||Boolean(t.completed)||mode==="icloud"||mode==="google"&&!G.signedIn()?"disabled":"")+'><span>'+(t.completed?"✓":"")+'</span></button><span class="taskname">'+esc(t.title)+'</span><small>'+esc([all?t.due:"",n?n+"分":""].filter(Boolean).join(" · "))+'</small>'+(t.completed?'':'<button class="task-focus smallbtn" data-task-focus="'+i+'" aria-label="'+esc(t.title+"に25分集中")+'">集中</button>')+'</div>'}).join("")}
 function graph(now){const values=weekly(data.tasks,now),max=3*Math.ceil(Math.max(3,...values.map(x=>x.n))/3),points=values.map((x,i)=>[32+i*68,108-85*x.n/max]);const total=values.reduce((sum,item)=>sum+item.n,0);$("trendMetric").textContent=total+" 件";const path=points.map(p=>p.join(",")).join(" ");$("trend").innerHTML='<svg class="graphsvg" viewBox="0 0 466 139" role="img" aria-label="'+esc(values.map(x=>x.date+" "+x.n+"件").join("、"))+'"><defs><linearGradient id="wash" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#737674" stop-opacity=".55"/><stop offset="1" stop-color="#d7d9d6" stop-opacity=".1"/></linearGradient></defs>'+[0,1,2,3].map(i=>{const y=108-i*85/3;return '<line x1="32" x2="440" y1="'+y+'" y2="'+y+'" stroke="#555854" stroke-dasharray="3 4"/><text x="3" y="'+(y+4)+'">'+Math.round(max*i/3)+'</text>'}).join("")+'<polygon class="fill" points="32,108 '+path+' 440,108"/><polyline pathLength="1" points="'+path+'" stroke="#eeeFEB" stroke-width="2.3" fill="none"/>'+points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3.4" fill="#303230" stroke="#eeeFEB" stroke-width="2"/><text text-anchor="middle" x="'+x+'" y="132">'+values[i].date.slice(5).replace("-","/")+'</text>').join("")+"</svg>"}
 const colors=["#eeeFEB","#a1a39e","#666a65"];
 function allocation(now){const sums=scheduleAllocation(data.events,now),total=sums.reduce((a,b)=>a+b,0);let acc=0;const parts=sums.map((n,i)=>{const p=acc;acc+=total?n/total*100:0;return colors[i]+" "+p+"% "+acc+"%"});$("allocation").innerHTML='<div class="alloc"><div class="donut" style="background:'+(total?"conic-gradient("+parts.join(",")+")":colors[2])+'"><span>'+mins(total)+'</span></div><div class="legend">'+sums.map((n,i)=>'<div class="legendrow"><span class="dot" style="background:'+colors[i]+'"></span><b>'+groups[i]+"</b><span>"+mins(n)+"</span></div>").join("")+"</div></div>"}
@@ -53,7 +67,7 @@ function renderWeek(now) {
   container.dataset.today=today;
 }
 $("addFirstTask").onclick=()=>addTask();
-function render(){const now=Date.now();$("clock").textContent=clock(now);$("date").textContent=new Date(now).toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short",timeZone:"Asia/Tokyo"});$("sampleMode").textContent=mode==="demo"?"自分のデスクへ":"サンプルを見る";$("sampleMode").disabled=writing||busy;$("source").textContent=mode==="demo"?"サンプル案件":mode==="local"?"この端末のタスク":"Google · "+(busy?"更新中":!G.signedIn()?(clientId?"要接続":"未接続"):Object.keys(errors).length?"一部未更新":refreshed.tasks?"最終更新 "+clock(refreshed.tasks):"接続中");$("connect").textContent=G.signedIn()?"連携設定":"Google連携";$("sync").hidden=mode!=="google";$("sync").disabled=busy||writing;$("add").disabled=writing||busy;
+function render(){const now=Date.now();$("clock").textContent=clock(now);$("date").textContent=new Date(now).toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short",timeZone:"Asia/Tokyo"});$("sampleMode").textContent=mode==="demo"?"自分のデスクへ":"サンプルを見る";$("sampleMode").disabled=writing||busy;$("source").textContent=mode==="demo"?"サンプル案件":mode==="local"?"この端末のタスク":mode==="icloud"?"iCloud · "+(busy?"更新中":icloudError?icloudError:icloudUpdatedAt?"最終更新 "+clock(icloudUpdatedAt):"未取得"):"Google · "+(busy?"更新中":!G.signedIn()?(clientId?"要接続":"未接続"):Object.keys(errors).length?"一部未更新":refreshed.tasks?"最終更新 "+clock(refreshed.tasks):"接続中");$("connect").textContent="iCloud連携";$("sync").hidden=mode!=="google"&&mode!=="icloud";$("sync").disabled=busy||writing;$("add").disabled=writing||busy||mode==="icloud";
  const e=nextEvent(data.events,now),trip=e?travel(e):null,depart=e&&trip!==null?e.start-(trip+15)*60000:null,minutes=e?Math.max(0,Math.floor(((depart??e.start)-now)/60000)):null,tip=e&&day(e.start)===day(now)?suggestion(data.tasks,minutes??0,now):null;
  const upcoming=nextEvent(data.events.filter(x=>x.start>now),now);
  const departure=upcoming && travel(upcoming)!==null ? upcoming.start-(travel(upcoming)+15)*60000 : null;
@@ -66,14 +80,14 @@ function render(){const now=Date.now();$("clock").textContent=clock(now);$("date
  $("weekDates").hidden=Boolean(e);
  $("addFirstTask").hidden=dueTasks(data.tasks,now).length>0 || (mode==="google"&&!refreshed.tasks);
  updateDial(e,depart,now);
- $("event").innerHTML=e?'<div class="event-name"><time>'+eventRow(e,now)+'</time><span class="event-title">'+esc(e.title)+'</span></div><div class="meta">'+esc(e.location||"場所の指定なし")+'</div><div class="event-foot"><span class="accent">'+(e.start<=now?"進行中":depart!==null?clock(depart)+" 出発"+(depart<=now?" · 出発時刻を過ぎました":""):"開始 "+clock(e.start))+'</span>'+safeLink(e.meet,"会議に参加")+(e.start>now?'<button class="smallbtn" data-travel="'+data.events.indexOf(e)+'">移動設定</button>':"")+'</div>'+(tip?'<div class="tip">今できること · '+esc(tip.title)+"（"+estimate(tip)+"分）</div>":""):'<p class="empty">'+(mode==="google"&&!refreshed.calendar?"Google連携後に予定を表示します。":mode==="local"?"Google連携で次の予定を表示できます。":"今日・明日の時間指定の予定はありません。")+"</p>";
+ $("event").innerHTML=e?'<div class="event-name"><time>'+eventRow(e,now)+'</time><span class="event-title">'+esc(e.title)+'</span></div><div class="meta">'+esc(e.location||"場所の指定なし")+'</div><div class="event-foot"><span class="accent">'+(e.start<=now?"進行中":depart!==null?clock(depart)+" 出発"+(depart<=now?" · 出発時刻を過ぎました":""):"開始 "+clock(e.start))+'</span>'+safeLink(e.meet,"会議に参加")+(e.start>now?'<button class="smallbtn" data-travel="'+data.events.indexOf(e)+'">移動設定</button>':"")+'</div>'+(tip?'<div class="tip">今できること · '+esc(tip.title)+"（"+estimate(tip)+"分）</div>":""):'<p class="empty">'+(mode==="google"&&!refreshed.calendar?"Google連携後に予定を表示します。":mode==="local"?"iCloud連携で次の予定を表示できます。":mode==="icloud"&&icloudError?"iCloud連携から合言葉を入力してください。":"今日・明日の時間指定の予定はありません。")+"</p>";
  $("tasks").innerHTML=taskRows(dueTasks(data.tasks,now).slice(0,3));graph(now);allocation(now);
  const current=data.events.filter(x=>x.start<midnight(now)+DAY&&x.end>midnight(now));$("timeline").innerHTML=current.length?current.map(x=>'<button class="moment" data-event="'+data.events.indexOf(x)+'" aria-current="'+(x===e)+'"><time>'+eventRow(x,now)+'</time><span class="moment-title">'+esc(x.title)+"</span></button>").join(""):'<span class="meta">予定がありません</span>';
  if(mode==="google"){if(!refreshed.tasks){$("trendMetric").textContent="";$("trend").innerHTML='<p class="empty">タスクの取得後に表示します。</p>'}if(!refreshed.calendar){$("allocation").innerHTML='<p class="empty">予定の取得後に表示します。</p>';$("timeline").innerHTML='<span class="meta">予定を未取得</span>'}}
  if(modal==="タスク一覧")showTasks()
 }
 function showTasks(){const now=Date.now(),due=dueTasks(data.tasks,now),later=data.tasks.filter(t=>!t.completed&&t.due>day(now)),done=data.tasks.filter(t=>t.completed&&day(t.completed)===day(now));openModal("タスク一覧",[["今日・期限超過・期限なし",due],["今後",later],["本日完了",done]].map(([s,l])=>'<p class="task-group">'+s+" · "+l.length+'</p>'+taskRows(l,true)).join(""))}
-async function sync(){if(mode!=="google")return;if(!G.signedIn()){settings();return}if(busy||writing)return;busy=true;const v=version;render();const start=midnight(Date.now());await Promise.all([["calendar",()=>G.readCalendar(start,start+2*DAY)],["tasks",G.readTasks]].map(async([key,fn])=>{try{const result=await fn();if(v!==version)return;if(key==="calendar")data.events=result;else Object.assign(data,result);refreshed[key]=Date.now();delete errors[key]}catch(err){if(v===version)errors[key]=(key==="calendar"?"予定":"タスク")+"："+err.message}}));if(v!==version)return;busy=false;stateMsg(Object.keys(errors).length?Object.values(errors).join(" / "):"同期済み · 今日と明日の予定 "+data.events.length+"件 ／ 未完了タスク "+data.tasks.filter(t=>!t.completed).length+"件");render()}
+async function sync(){if(mode==="icloud")return loadIcloudData();if(mode!=="google")return;if(!G.signedIn()){settings();return}if(busy||writing)return;busy=true;const v=version;render();const start=midnight(Date.now());await Promise.all([["calendar",()=>G.readCalendar(start,start+2*DAY)],["tasks",G.readTasks]].map(async([key,fn])=>{try{const result=await fn();if(v!==version)return;if(key==="calendar")data.events=result;else Object.assign(data,result);refreshed[key]=Date.now();delete errors[key]}catch(err){if(v===version)errors[key]=(key==="calendar"?"予定":"タスク")+"："+err.message}}));if(v!==version)return;busy=false;stateMsg(Object.keys(errors).length?Object.values(errors).join(" / "):"同期済み · 今日と明日の予定 "+data.events.length+"件 ／ 未完了タスク "+data.tasks.filter(t=>!t.completed).length+"件");render()}
 async function settings(){
   if(writing || $("dialog").open && modal==="Google連携")return;
   const configuredId=await siteConfig;
@@ -153,10 +167,10 @@ document.addEventListener("click",ev=>{const focusButton=ev.target.closest("[dat
 $("sampleMode").onclick=()=>{
   if(writing||busy)return;
   changeMode(mode==="demo"?personalMode:"demo");stateMsg("");
-  if(mode==="google"&&G.signedIn())sync();
+  if(mode==="google"&&G.signedIn())sync();if(mode==="icloud")loadIcloudData();
 };
-$("connect").onclick=settings;$("sync").onclick=sync;$("allTasks").onclick=showTasks;$("add").onclick=addTask;$("docs").onclick=()=>docs();$("voice").onclick=()=>{openModal("ボイスメモ","");memoPanel($("body"),$("modalStatus")).catch(()=>modalMsg("この端末の録音データを読み込めませんでした。"))};
+$("connect").onclick=icloudSettings;$("sync").onclick=sync;$("allTasks").onclick=showTasks;$("add").onclick=addTask;$("docs").onclick=()=>docs();$("voice").onclick=()=>{openModal("ボイスメモ","");memoPanel($("body"),$("modalStatus")).catch(()=>modalMsg("この端末の録音データを読み込めませんでした。"))};
 async function weather(){try{const res=await fetch("https://www.jma.go.jp/bosai/forecast/data/forecast/160000.json",{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error();const report=(await res.json())[0],s=report.timeSeries[0],idx=s.timeDefines.findIndex(v=>day(v)===day()),area=s.areas.find(a=>a.area.name.includes("東部"))||s.areas[0];if(idx<0||!area?.weathers?.[idx])return;const desc=area.weathers[idx].replace(/\s+/g,"");$("weather").textContent="富山市　"+(desc.startsWith("晴")?"晴れ":desc.startsWith("くも")?"くもり":desc.startsWith("雨")?"雨":desc.slice(0,5));$("weather").title="気象庁予報 · "+desc;weatherAt=Date.now()}catch{$("weather").textContent="富山市の天気 ↗";$("weather").title="気象庁で予報を確認"}}
-function tick(){if(day()!==displayDay){displayDay=day();if(mode==="demo")data=demoData();else if(G.signedIn())sync()}render()}
-render();if(new URLSearchParams(location.search).get("setup")==="google")settings();weather();setInterval(()=>{if(!document.hidden)tick()},30000);setInterval(()=>{if(!document.hidden&&G.signedIn())sync();if(!document.hidden&&Date.now()-weatherAt>3600000)weather()},300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();if(G.signedIn()&&Date.now()-(refreshed.tasks||0)>60000)sync()}})
+function tick(){if(day()!==displayDay){displayDay=day();if(mode==="demo")data=demoData();else if(mode==="icloud")loadIcloudData();else if(G.signedIn())sync()}render()}
+render();if(mode==="icloud")loadIcloudData();weather();setInterval(()=>{if(!document.hidden)tick()},30000);setInterval(()=>{if(!document.hidden&&mode==="icloud")loadIcloudData();if(!document.hidden&&G.signedIn())sync();if(!document.hidden&&Date.now()-weatherAt>3600000)weather()},300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();if(mode==="icloud")loadIcloudData();if(G.signedIn()&&Date.now()-(refreshed.tasks||0)>60000)sync()}})
 
