@@ -1,5 +1,5 @@
-import {day} from "./model.mjs?v=20261218e";
-import {deadline, todayRecord} from "./focus-model.mjs?v=20261218e";
+import {day} from "./model.mjs?v=20261218f";
+import {deadline, todayRecord} from "./focus-model.mjs?v=20261218f";
 
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
@@ -92,6 +92,7 @@ function setFocusMinutes(m) {
   dialArea.addEventListener("pointerdown", e => {
     if (e.target.closest("button") || read(activeKey)) return;
     dragging = true; lastAngle = angleOf(e); dialAccum = focusMinutes;
+    dialArea.focus({preventScroll: true});
     dialArea.setPointerCapture(e.pointerId);
     dialArea.classList.add("dial-dragging");
     e.preventDefault();

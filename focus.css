@@ -73,8 +73,8 @@ body::before{background:linear-gradient(125deg,#fafaf7a6,#eeefea75),url("./concr
 .dial{cursor:grab;touch-action:none}
 .dial.dial-dragging{cursor:grabbing}
 .dial:focus-visible{outline:2px solid var(--ice,#cfe3e8);outline-offset:-2px}
-#dialKnob{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;
- background:#eaf6fa;border:2px solid #7fb6c6;box-shadow:0 2px 8px #000a;pointer-events:none;z-index:3}
+#dialKnob{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
+ background:#ffffff;border:3px solid #5ea8bd;box-shadow:0 2px 10px #000c,0 0 0 3px #ffffff33;pointer-events:none;z-index:3}
 .dial-dragging #dialKnob{background:#fff;transform:scale(1.25)}
 #dialHint{display:block;margin-top:6px;font-size:.72rem;color:#cfe0e6;letter-spacing:.06em}
 #quickFocus:disabled{opacity:.55;cursor:default}

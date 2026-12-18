@@ -1,7 +1,7 @@
-import {ownerSetup,siteConfig} from "./config.mjs?v=20261218e";
-import {DAY,day,clock,midnight,mins,estimate,nextEvent,dueTasks,suggestion,groups,scheduleAllocation,weekly} from "./model.mjs?v=20261218e";
-import {demoData,saveDemoTasks} from "./demo.mjs?v=20261218e";
-import * as G from "./google.mjs?v=20261218e";import {loadIcloud,savedPassphrase,storePassphrase} from "./icloud.mjs?v=20261218e";import {memoPanel,recording,release} from "./memos.mjs?v=20261218e";
+import {ownerSetup,siteConfig} from "./config.mjs?v=20261218f";
+import {DAY,day,clock,midnight,mins,estimate,nextEvent,dueTasks,suggestion,groups,scheduleAllocation,weekly} from "./model.mjs?v=20261218f";
+import {demoData,saveDemoTasks} from "./demo.mjs?v=20261218f";
+import * as G from "./google.mjs?v=20261218f";import {loadIcloud,savedPassphrase,storePassphrase} from "./icloud.mjs?v=20261218f";import {memoPanel,recording,release} from "./memos.mjs?v=20261218f";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeLink=(url,label)=>{try{let u=new URL(url);if(u.protocol!=="https:")return "";return '<a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>'}catch{return ""}};
