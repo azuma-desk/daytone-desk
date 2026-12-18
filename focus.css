@@ -68,3 +68,22 @@ body::before{background:linear-gradient(125deg,#fafaf7a6,#eeefea75),url("./concr
 .music-progress i{display:block;height:100%;width:0;background:#e8ece4;border-radius:2px;transition:width 1s linear}
 .music-progress:empty{display:none}
 #deskPlayer iframe{width:100%;border:0;border-radius:10px;background:#1c1c1e}
+
+/* Centre dial: drag around the time display */
+.dial{cursor:grab;touch-action:none}
+.dial.dial-dragging{cursor:grabbing}
+.dial:focus-visible{outline:2px solid var(--ice,#cfe3e8);outline-offset:-2px}
+#dialKnob{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;
+ background:#eaf6fa;border:2px solid #7fb6c6;box-shadow:0 2px 8px #000a;pointer-events:none;z-index:3}
+.dial-dragging #dialKnob{background:#fff;transform:scale(1.25)}
+#dialHint{display:block;margin-top:6px;font-size:.72rem;color:#cfe0e6;letter-spacing:.06em}
+#quickFocus:disabled{opacity:.55;cursor:default}
+[data-focusing] #dialKnob,[data-focusing] #dialHint{display:none}
+/* Apple Music transport */
+.music-transport{display:inline-flex;gap:2px;flex:none}
+.music-transport button{width:40px;height:40px;padding:8px;border-radius:50%}
+.music-transport button:hover{background:#ffffff1f}
+.music-transport svg{width:100%;height:100%;fill:currentColor;display:block}
+.shortcut-setup{margin-top:12px}
+.shortcut-setup summary{cursor:pointer;font-size:.85rem}
+.shortcut-setup ol{padding-left:1.4em;line-height:1.7}

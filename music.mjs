@@ -45,6 +45,7 @@ function parseAppleLink(value) {
 let embedOpen = false;
 function stopPlayer() {
   embedOpen = false;
+  $("musicTransport").hidden = false;
   $("frameSlot").replaceChildren();
   $("deskPlayer").hidden = true;
   $("musicCard").classList.remove("is-playing");
@@ -61,6 +62,7 @@ function playLink(value) {
   $("frameSlot").replaceChildren(frame);
   $("deskPlayer").hidden = false;
   embedOpen = true;
+  $("musicTransport").hidden = true;
   $("musicCard").classList.add("is-playing");
   setCaption(parsed.name || "Apple Music", "デスク内で再生中（埋め込みプレーヤー）");
   showCover("");
@@ -105,6 +107,7 @@ function renderNowPlaying() {
   setCaption(nowPlaying.title,
     (artist ? artist + "　" : "") + (playing ? "再生中" : nowPlaying.playing ? "同期時点では再生中" : "一時停止") + " · " + clock + "時点");
   $("musicCard").classList.toggle("is-playing", playing);
+  $("musicPlayIcon").setAttribute("d", playing ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z");
   showCover(nowPlaying.artwork || "");
   if (nowPlaying.duration > 0 && nowPlaying.position != null) {
     const pos = Math.min(nowPlaying.duration,
@@ -136,3 +139,14 @@ document.addEventListener("deskprivacy", () => {
   if (embedOpen) stopPlayer();
   if ($("musicPanel").open) $("musicPanel").close();
 });
+
+// --- Transport controls via iOS Shortcuts ---
+// A web page cannot control the Music app directly, so the buttons run
+// user-created shortcuts on this device (setup steps are in the picker).
+const shortcutFor = {prev: "DAYTONE前", playpause: "DAYTONE再生", next: "DAYTONE次"};
+function runShortcut(name) {
+  location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(name);
+}
+$("musicPrev").onclick = () => runShortcut(shortcutFor.prev);
+$("musicPlayPause").onclick = () => runShortcut(shortcutFor.playpause);
+$("musicNext").onclick = () => runShortcut(shortcutFor.next);
