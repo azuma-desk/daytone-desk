@@ -28,13 +28,13 @@ async function refresh(){
     const response=await fetch("./api/progress",{cache:"no-store",headers:{Accept:"application/json"}});
     if(!response.ok)throw Error();
     const data=await response.json();
-    if(data.mode==="static"){
-      rows.replaceChildren();status.textContent="進捗の共有はSitesサーバーを接続すると利用できます。";return;
+    if(data.mode==="static" && !(data.items||[]).length){
+      rows.replaceChildren();status.textContent="Museに仕事を頼むと、ここに進捗が表示されます。";return;
     }
     const {items}=data,updated=JSON.stringify(items);
     if(updated!==signature){draw(items);signature=updated}
-    status.textContent=items.length?"":"ChatGPTで仕事デスクを選び、「この案件の進捗を記録して」と伝えると、ここに表示されます。";
-  }catch{status.textContent=signature?"更新できませんでした。前回取得した内容を表示しています。":"進捗を取得できません。ログイン状態を確認して再度更新してください。"}
+    status.textContent=items.length?"":"Museに仕事を頼むと、ここに進捗が表示されます。";
+  }catch{status.textContent=signature?"更新できませんでした。前回取得した内容を表示しています。":"進捗を取得できません。再度更新してください。"}
   finally{loading=false;reload.disabled=false}
 }
 reload.onclick=refresh;
