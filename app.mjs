@@ -42,15 +42,12 @@ function taskRows(list,all=false){if(!list.length)return '<p class="empty">'+(mo
 function graph(now){const values=weekly(data.tasks,now),max=3*Math.ceil(Math.max(3,...values.map(x=>x.n))/3),points=values.map((x,i)=>[32+i*68,108-85*x.n/max]);const total=values.reduce((sum,item)=>sum+item.n,0);$("trendMetric").textContent=total+" 件";const path=points.map(p=>p.join(",")).join(" ");$("trend").innerHTML='<svg class="graphsvg" viewBox="0 0 466 139" role="img" aria-label="'+esc(values.map(x=>x.date+" "+x.n+"件").join("、"))+'"><defs><linearGradient id="wash" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#737674" stop-opacity=".55"/><stop offset="1" stop-color="#d7d9d6" stop-opacity=".1"/></linearGradient></defs>'+[0,1,2,3].map(i=>{const y=108-i*85/3;return '<line x1="32" x2="440" y1="'+y+'" y2="'+y+'" stroke="#555854" stroke-dasharray="3 4"/><text x="3" y="'+(y+4)+'">'+Math.round(max*i/3)+'</text>'}).join("")+'<polygon class="fill" points="32,108 '+path+' 440,108"/><polyline pathLength="1" points="'+path+'" stroke="#eeeFEB" stroke-width="2.3" fill="none"/>'+points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3.4" fill="#303230" stroke="#eeeFEB" stroke-width="2"/><text text-anchor="middle" x="'+x+'" y="132">'+values[i].date.slice(5).replace("-","/")+'</text>').join("")+"</svg>"}
 const colors=["#eeeFEB","#a1a39e","#666a65"];
 function allocation(now){const sums=scheduleAllocation(data.events,now),total=sums.reduce((a,b)=>a+b,0);let acc=0;const parts=sums.map((n,i)=>{const p=acc;acc+=total?n/total*100:0;return colors[i]+" "+p+"% "+acc+"%"});$("allocation").innerHTML='<div class="alloc"><div class="donut" style="background:'+(total?"conic-gradient("+parts.join(",")+")":colors[2])+'"><span>'+mins(total)+'</span></div><div class="legend">'+sums.map((n,i)=>'<div class="legendrow"><span class="dot" style="background:'+colors[i]+'"></span><b>'+groups[i]+"</b><span>"+mins(n)+"</span></div>").join("")+"</div></div>"}
-function updateDial(event, departure, now) {
-  const started = event && event.start <= now;
-  const target = started ? event.end : departure ?? event?.start;
-  const remaining = event ? Math.max(0, Math.ceil((target - now) / 60000)) : 0;
-  const focusMins = Math.min(240, Math.max(1, Math.round(Number(localStorage.getItem("desk-focus-minutes"))) || 25));
-  $("dialLabel").textContent = !event ? "集中タイマー" : started ? "終了まで" : departure !== null ? "出発まで" : "開始まで";
-  $("dialValue").textContent = event ? String(remaining) : focusMins < 60 ? focusMins + ":00" : Math.floor(focusMins/60) + "時間" + (focusMins % 60 ? (focusMins % 60) + "分" : "");
-  $("dialUnit").textContent = event ? "分" : "";
-  $("orbit").dataset.minutes = String(event ? remaining : focusMins);
+function updateDial(now) {
+  const focusMins = Math.min(240, Math.max(0, Math.round(Number(localStorage.getItem("desk-focus-minutes"))) || 0));
+  $("dialLabel").textContent = "集中タイマー";
+  $("dialValue").textContent = focusMins < 60 ? focusMins + "分" : Math.floor(focusMins/60) + "時間" + (focusMins % 60 ? (focusMins % 60) + "分" : "");
+  $("dialUnit").textContent = "";
+  $("orbit").dataset.minutes = String(focusMins);
   document.querySelector(".day-ruler").style.setProperty("--now",((now-midnight(now))/DAY*100)+"%");
   $("orbit").dispatchEvent(new Event("countdownchange"));
 }
@@ -70,17 +67,12 @@ function renderWeek(now) {
 $("addFirstTask").onclick=()=>addTask();
 function render(){const now=Date.now();$("clock").textContent=clock(now);$("date").textContent=new Date(now).toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short",timeZone:"Asia/Tokyo"});$("sampleMode").textContent=mode==="demo"?"自分のデスクへ":"サンプルを見る";$("sampleMode").disabled=writing||busy;$("source").textContent=mode==="demo"?"サンプル案件":mode==="local"?"この端末のタスク":mode==="icloud"?"iCloud · "+(busy?"更新中":icloudError?icloudError:icloudUpdatedAt?"最終更新 "+clock(icloudUpdatedAt):"未取得"):"Google · "+(busy?"更新中":!G.signedIn()?(clientId?"要接続":"未接続"):Object.keys(errors).length?"一部未更新":refreshed.tasks?"最終更新 "+clock(refreshed.tasks):"接続中");$("connect").textContent="iCloud連携";$("sync").hidden=mode!=="google"&&mode!=="icloud";$("sync").disabled=busy||writing;$("add").disabled=writing||busy||mode==="icloud";
  const e=nextEvent(data.events,now),trip=e?travel(e):null,depart=e&&trip!==null?e.start-(trip+15)*60000:null,minutes=e?Math.max(0,Math.floor(((depart??e.start)-now)/60000)):null,tip=e&&day(e.start)===day(now)?suggestion(data.tasks,minutes??0,now):null;
- const upcoming=nextEvent(data.events.filter(x=>x.start>now),now);
- const departure=upcoming && travel(upcoming)!==null ? upcoming.start-(travel(upcoming)+15)*60000 : null;
- const target=departure>now?departure:upcoming?.start;
- $("orbit").dataset.nextTarget=target||"";
- $("orbit").dataset.nextLabel=departure>now?"次の出発まで":"次の予定まで";
  $("orbit").dataset.completed=mode!=="google"||refreshed.tasks?String(weekly(data.tasks,now).at(-1).n):"";
  document.dispatchEvent(new Event("deskschedule"));
  renderWeek(now);
  $("weekDates").hidden=Boolean(e);
  $("addFirstTask").hidden=dueTasks(data.tasks,now).length>0 || (mode==="google"&&!refreshed.tasks);
- updateDial(e,depart,now);
+ updateDial(now);
  $("event").innerHTML=e?'<div class="event-name"><time>'+eventRow(e,now)+'</time><span class="event-title">'+esc(e.title)+'</span></div><div class="meta">'+esc(e.location||"場所の指定なし")+'</div><div class="event-foot"><span class="accent">'+(e.start<=now?"進行中":depart!==null?clock(depart)+" 出発"+(depart<=now?" · 出発時刻を過ぎました":""):"開始 "+clock(e.start))+'</span>'+safeLink(e.meet,"会議に参加")+(e.start>now?'<button class="smallbtn" data-travel="'+data.events.indexOf(e)+'">移動設定</button>':"")+'</div>'+(tip?'<div class="tip">今できること · '+esc(tip.title)+"（"+estimate(tip)+"分）</div>":""):'<p class="empty">'+(mode==="google"&&!refreshed.calendar?"Google連携後に予定を表示します。":mode==="local"?"iCloud連携で次の予定を表示できます。":mode==="icloud"&&icloudError?"iCloud連携から合言葉を入力してください。":"今日・明日の時間指定の予定はありません。")+"</p>";
  $("tasks").innerHTML=taskRows(dueTasks(data.tasks,now).slice(0,3));graph(now);allocation(now);
  const current=data.events.filter(x=>x.start<midnight(now)+DAY&&x.end>midnight(now));$("timeline").innerHTML=current.length?current.map(x=>'<button class="moment" data-event="'+data.events.indexOf(x)+'" aria-current="'+(x===e)+'"><time>'+eventRow(x,now)+'</time><span class="moment-title">'+esc(x.title)+"</span></button>").join(""):'<span class="meta">予定がありません</span>';

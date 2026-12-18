@@ -42,25 +42,26 @@ updateAppearance();
 // --- Focus duration dial (1-minute steps, one turn = 60 minutes) ---
 const minutesKey = "desk-focus-minutes";
 const formatMinutes = m => m < 60 ? m + "分" : Math.floor(m/60) + "時間" + (m % 60 ? (m % 60) + "分" : "");
-let focusMinutes = Math.min(240, Math.max(1, Math.round(Number(localStorage.getItem(minutesKey))) || 25));
+let focusMinutes = 0;
+try { localStorage.setItem(minutesKey, "0"); } catch {}
 let dialAccum = focusMinutes;
 function renderDial() {
   $("focusMinutesLabel").textContent = formatMinutes(focusMinutes);
-  $("quickFocus").textContent = formatMinutes(focusMinutes) + "集中する";
+  $("quickFocus").textContent = focusMinutes > 0 ? formatMinutes(focusMinutes) + "集中する" : "時間を設定する";
   const dialEl = $("focusDial");
   dialEl.setAttribute("aria-valuenow", String(focusMinutes));
   dialEl.setAttribute("aria-valuetext", formatMinutes(focusMinutes));
   $("focusDialFace").style.transform = "rotate(" + (focusMinutes * 6) + "deg)";
   if (!read(activeKey)) $("focusDigits").textContent = formatMinutes(focusMinutes);
   if ($("dialLabel").textContent === "集中タイマー") {
-    $("dialValue").textContent = focusMinutes < 60 ? focusMinutes + ":00" : formatMinutes(focusMinutes);
+    $("dialValue").textContent = formatMinutes(focusMinutes);
     $("dialUnit").textContent = "";
     dial.dataset.minutes = String(focusMinutes);
     dial.dispatchEvent(new Event("countdownchange"));
   }
 }
 function setFocusMinutes(m) {
-  focusMinutes = Math.min(240, Math.max(1, Math.round(m)));
+  focusMinutes = Math.min(240, Math.max(0, Math.round(m)));
   dialAccum = focusMinutes;
   try { localStorage.setItem(minutesKey, String(focusMinutes)); } catch {}
   renderDial();
@@ -81,7 +82,7 @@ function setFocusMinutes(m) {
     let delta = angleOf(e) - lastAngle;
     if (delta > 180) delta -= 360; if (delta < -180) delta += 360;
     lastAngle = angleOf(e);
-    dialAccum = Math.min(240, Math.max(1, dialAccum + delta / 6));
+    dialAccum = Math.min(240, Math.max(0, dialAccum + delta / 6));
     const m = Math.round(dialAccum);
     if (m !== focusMinutes) { focusMinutes = m; try { localStorage.setItem(minutesKey, String(m)); } catch {} renderDial(); }
   });
@@ -115,19 +116,8 @@ function updateRecap() {
   $("recapTasks").textContent = tasks === null ? "未取得" : tasks+"件";
 }
 function updateSchedule() {
-  const available = Number(dial.dataset.nextTarget) > Date.now();
-  $("untilNext").disabled = !available;
-  $("untilNext").textContent = (dial.dataset.nextLabel || "次の予定まで") + (available ? "" : "（予定なし）");
-  if (!available && $("focusChoice").value === "next") { $("focusChoice").value = "custom"; syncChoice(); }
   updateRecap();
 }
-function syncChoice() {
-  const v = $("focusChoice").value;
-  $("timeWrap").hidden = v !== "time";
-  $("focusTime").required = v === "time";
-  $("dialWrap").hidden = v !== "custom";
-}
-$("focusChoice").onchange = syncChoice;
 function showTimer(active) {
   root.toggleAttribute("data-focusing",Boolean(active));
   $("focusForm").hidden = Boolean(active);
@@ -147,6 +137,11 @@ function archive(active,end) {
 }
 function reportFailure() { $("focusNotice").textContent = "端末に記録できませんでした。ブラウザの保存設定を確認してください。"; }
 async function start(title,choice,time) {
+  if (choice === "0") {
+    $("focusNotice").textContent = "ダイヤルで集中時間を設定してください。";
+    $("focusSettings").open = true;
+    return;
+  }
   try {
     await exclusive(() => {
       const now = Date.now(), previous = read(activeKey);
@@ -155,7 +150,7 @@ async function start(title,choice,time) {
       }
       if (previous) archive(previous,previous.end);
       const end = deadline(choice,now,Number(dial.dataset.nextTarget),time);
-      if (!end) { $("focusNotice").textContent = "これからの終了時刻を選んでください。"; return; }
+      if (!end) { $("focusNotice").textContent = "ダイヤルで集中時間を設定してください。"; return; }
       const active = {id:crypto.randomUUID(),title:title.trim()||"集中時間",start:now,end};
       localStorage.setItem(activeKey,JSON.stringify(active));
       $("focusNotice").textContent = ""; showTimer(active); updateRecap();
@@ -183,22 +178,29 @@ function tick() {
   if (active && active.end <= Date.now()) { finish(active.id,true); return; }
   showTimer(active);
 }
-$("quickFocus").onclick = () => start($("focusTitle").value,String(focusMinutes),"");
+$("quickFocus").onclick = () => {
+  if (focusMinutes === 0) { $("focusSettings").open = true; $("focusDial").focus(); return; }
+  start($("focusTitle").value,String(focusMinutes),"");
+};
 $("adjustFocus").onclick = () => {
   const details=$("focusSettings");
   details.open=true;
   $("focusTitle").focus();
 };
-$("focusForm").onsubmit = e => { e.preventDefault(); const v = $("focusChoice").value; start($("focusTitle").value, v === "custom" ? String(focusMinutes) : v, $("focusTime").value); };
+$("focusForm").onsubmit = e => { e.preventDefault(); start($("focusTitle").value, String(focusMinutes), ""); };
 $("finishFocus").onclick = () => {const active = read(activeKey); if(active) finish(active.id,false);};
-document.addEventListener("desktaskfocus",e => start(e.detail,String(focusMinutes),""));
+document.addEventListener("desktaskfocus",e => {
+  $("focusTitle").value = e.detail;
+  if (focusMinutes === 0) { $("focusSettings").open = true; $("focusDial").focus(); return; }
+  start(e.detail,String(focusMinutes),"");
+});
 document.addEventListener("deskschedule",updateSchedule);
 document.addEventListener("visibilitychange",() => { if(!document.hidden){ tick(); updateSchedule(); } });
 window.addEventListener("pageshow",() => {tick(); updateSchedule();});
 window.addEventListener("storage",e => {
   if (!e.key || e.key === activeKey || e.key.startsWith(historyPrefix)) { tick(); updateRecap(); }
 });
-syncChoice(); renderDial(); updateSchedule(); tick();
+renderDial(); updateSchedule(); tick();
 setInterval(() => { if(!document.hidden)tick(); },1000);
 
 $("saveRecap").onclick = async () => {
