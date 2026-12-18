@@ -52,6 +52,12 @@ function renderDial() {
   dialEl.setAttribute("aria-valuetext", formatMinutes(focusMinutes));
   $("focusDialFace").style.transform = "rotate(" + (focusMinutes * 6) + "deg)";
   if (!read(activeKey)) $("focusDigits").textContent = formatMinutes(focusMinutes);
+  if ($("dialLabel").textContent === "集中タイマー") {
+    $("dialValue").textContent = focusMinutes < 60 ? focusMinutes + ":00" : formatMinutes(focusMinutes);
+    $("dialUnit").textContent = "";
+    dial.dataset.minutes = String(focusMinutes);
+    dial.dispatchEvent(new Event("countdownchange"));
+  }
 }
 function setFocusMinutes(m) {
   focusMinutes = Math.min(240, Math.max(1, Math.round(m)));

@@ -46,10 +46,11 @@ function updateDial(event, departure, now) {
   const started = event && event.start <= now;
   const target = started ? event.end : departure ?? event?.start;
   const remaining = event ? Math.max(0, Math.ceil((target - now) / 60000)) : 0;
+  const focusMins = Math.min(240, Math.max(1, Math.round(Number(localStorage.getItem("desk-focus-minutes"))) || 25));
   $("dialLabel").textContent = !event ? "集中タイマー" : started ? "終了まで" : departure !== null ? "出発まで" : "開始まで";
-  $("dialValue").textContent = event ? String(remaining) : "25:00";
+  $("dialValue").textContent = event ? String(remaining) : focusMins < 60 ? focusMins + ":00" : Math.floor(focusMins/60) + "時間" + (focusMins % 60 ? (focusMins % 60) + "分" : "");
   $("dialUnit").textContent = event ? "分" : "";
-  $("orbit").dataset.minutes = String(event ? remaining : 25);
+  $("orbit").dataset.minutes = String(event ? remaining : focusMins);
   document.querySelector(".day-ruler").style.setProperty("--now",((now-midnight(now))/DAY*100)+"%");
   $("orbit").dispatchEvent(new Event("countdownchange"));
 }
