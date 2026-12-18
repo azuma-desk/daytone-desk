@@ -41,3 +41,30 @@ body::before{background:linear-gradient(125deg,#fafaf7a6,#eeefea75),url("./concr
 @media(max-width:700px){.focus-bar form{flex-wrap:wrap;gap:9px}.focus-bar label:first-child{min-width:42%}.focus-bar .focus-primary{flex-grow:1}.head-tools{gap:3px}.head-tools button{font-size:.72rem;padding-inline:8px}.recap{gap:8px}.recap dl{gap:14px;margin-left:0}.recap .smallbtn{margin-left:auto}}
 @media(max-width:440px){.head-tools{max-width:54%}.focus-bar form>label{min-width:36%}.focus-bar form>button{width:100%}.recap dl{width:100%;justify-content:space-between;order:2}.recap #exportStatus{order:3}}
 @media(prefers-reduced-transparency:reduce){main{backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Focus duration dial */
+.focus-dial-wrap{display:flex;align-items:center;gap:14px}
+#focusDial{position:relative;width:92px;height:92px;flex:none;border-radius:50%;cursor:grab;touch-action:none;
+ background:radial-gradient(circle at 50% 42%,#3a3f3a,#22251f 72%);
+ border:1px solid var(--line);box-shadow:inset 0 1px 0 #ffffff22,0 6px 16px #0006}
+#focusDial:active{cursor:grabbing}
+#focusDial:focus-visible{outline:2px solid var(--ice,#cfe3e8);outline-offset:3px}
+#focusDial::before{content:"";position:absolute;inset:5px;border-radius:50%;
+ background:repeating-conic-gradient(from -0.6deg,#ffffff55 0deg 1.2deg,transparent 1.2deg 6deg);
+ -webkit-mask:radial-gradient(circle,transparent 62%,#000 63%,#000 72%,transparent 73%);
+ mask:radial-gradient(circle,transparent 62%,#000 63%,#000 72%,transparent 73%)}
+.dial-face{position:absolute;inset:0;transition:transform .08s linear}
+.dial-knob{position:absolute;top:9px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;
+ background:#e8ece4;box-shadow:0 1px 4px #000a}
+.focus-dial-read{display:grid;gap:3px}
+.focus-dial-read b{font-size:1.35rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.focus-dial-read small{color:var(--muted);font-size:.72rem}
+.dial-step{display:flex;gap:6px;margin-top:3px}
+.dial-step button{min-height:32px;padding:3px 10px;font-size:.78rem}
+[data-theme="glass"] #focusDial{background:radial-gradient(circle at 50% 42%,#4a504a,#2c312b 72%)}
+/* Apple Music card */
+.music-title #musicMeta{display:block;color:var(--muted);font-size:.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music-progress{display:block;height:3px;margin-top:7px;border-radius:2px;background:#ffffff26;overflow:hidden}
+.music-progress i{display:block;height:100%;width:0;background:#e8ece4;border-radius:2px;transition:width 1s linear}
+.music-progress:empty{display:none}
+#deskPlayer iframe{width:100%;border:0;border-radius:10px;background:#1c1c1e}

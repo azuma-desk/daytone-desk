@@ -1,7 +1,7 @@
 import {DAY, midnight} from "./model.mjs";
 
 export function deadline(choice, now, next, time) {
-  if (choice === "25") return now + 25 * 60000;
+  if (/^\d+$/.test(choice)) { const m = Math.min(240, Math.max(1, Number(choice))); return now + m * 60000; }
   if (choice === "next") return Number.isFinite(next) && next > now ? next : null;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
   const [h,m] = time.split(":").map(Number);

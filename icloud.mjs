@@ -36,6 +36,7 @@ export async function loadIcloud(passphrase = savedPassphrase()) {
     tasks: Array.isArray(data.tasks) ? data.tasks : [],
     lists: Array.isArray(data.lists) ? data.lists : [{id: "icloud", title: "リマインダー"}],
     updatedAt: data.updatedAt || null,
-    remindersUpdatedAt: data.remindersUpdatedAt || null
+    remindersUpdatedAt: data.remindersUpdatedAt || null,
+    nowPlaying: data.nowPlaying || null
   };
 }

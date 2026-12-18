@@ -38,6 +38,63 @@ $("showGraph").onchange = e => setView("hideGraph",e.target.checked ? "" : "yes"
 $("showProgress").onchange = e => setView("hideProgress",e.target.checked ? "" : "yes");
 updateAppearance();
 
+
+// --- Focus duration dial (1-minute steps, one turn = 60 minutes) ---
+const minutesKey = "desk-focus-minutes";
+const formatMinutes = m => m < 60 ? m + "分" : Math.floor(m/60) + "時間" + (m % 60 ? (m % 60) + "分" : "");
+let focusMinutes = Math.min(240, Math.max(1, Math.round(Number(localStorage.getItem(minutesKey))) || 25));
+let dialAccum = focusMinutes;
+function renderDial() {
+  $("focusMinutesLabel").textContent = formatMinutes(focusMinutes);
+  $("quickFocus").textContent = formatMinutes(focusMinutes) + "集中する";
+  const dialEl = $("focusDial");
+  dialEl.setAttribute("aria-valuenow", String(focusMinutes));
+  dialEl.setAttribute("aria-valuetext", formatMinutes(focusMinutes));
+  $("focusDialFace").style.transform = "rotate(" + (focusMinutes * 6) + "deg)";
+  if (!read(activeKey)) $("focusDigits").textContent = formatMinutes(focusMinutes);
+}
+function setFocusMinutes(m) {
+  focusMinutes = Math.min(240, Math.max(1, Math.round(m)));
+  dialAccum = focusMinutes;
+  try { localStorage.setItem(minutesKey, String(focusMinutes)); } catch {}
+  renderDial();
+}
+{
+  const dialEl = $("focusDial");
+  let dragging = false, lastAngle = 0;
+  const angleOf = e => {
+    const r = dialEl.getBoundingClientRect();
+    return Math.atan2(e.clientY - (r.top + r.height/2), e.clientX - (r.left + r.width/2)) * 180 / Math.PI;
+  };
+  dialEl.addEventListener("pointerdown", e => {
+    dragging = true; lastAngle = angleOf(e); dialAccum = focusMinutes;
+    dialEl.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  dialEl.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    let delta = angleOf(e) - lastAngle;
+    if (delta > 180) delta -= 360; if (delta < -180) delta += 360;
+    lastAngle = angleOf(e);
+    dialAccum = Math.min(240, Math.max(1, dialAccum + delta / 6));
+    const m = Math.round(dialAccum);
+    if (m !== focusMinutes) { focusMinutes = m; try { localStorage.setItem(minutesKey, String(m)); } catch {} renderDial(); }
+  });
+  const endDrag = () => { dragging = false; dialAccum = focusMinutes; };
+  dialEl.addEventListener("pointerup", endDrag);
+  dialEl.addEventListener("pointercancel", endDrag);
+  dialEl.addEventListener("wheel", e => {
+    e.preventDefault();
+    setFocusMinutes(focusMinutes + (e.deltaY < 0 ? 1 : -1));
+  }, {passive: false});
+  dialEl.addEventListener("keydown", e => {
+    const step = e.shiftKey ? 10 : 1;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") { setFocusMinutes(focusMinutes + step); e.preventDefault(); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowDown") { setFocusMinutes(focusMinutes - step); e.preventDefault(); }
+  });
+  $("dialMinus").onclick = () => setFocusMinutes(focusMinutes - 1);
+  $("dialPlus").onclick = () => setFocusMinutes(focusMinutes + 1);
+}
+
 function metrics() {
   const sessions = Object.keys(localStorage).filter(key => key.startsWith(historyPrefix)).map(read).filter(Boolean);
   const result = todayRecord(sessions,Date.now());
@@ -55,13 +112,16 @@ function updateSchedule() {
   const available = Number(dial.dataset.nextTarget) > Date.now();
   $("untilNext").disabled = !available;
   $("untilNext").textContent = (dial.dataset.nextLabel || "次の予定まで") + (available ? "" : "（予定なし）");
-  if (!available && $("focusChoice").value === "next") $("focusChoice").value = "25";
+  if (!available && $("focusChoice").value === "next") { $("focusChoice").value = "custom"; syncChoice(); }
   updateRecap();
 }
-$("focusChoice").onchange = e => {
-  $("timeWrap").hidden = e.target.value !== "time";
-  $("focusTime").required = !$("timeWrap").hidden;
-};
+function syncChoice() {
+  const v = $("focusChoice").value;
+  $("timeWrap").hidden = v !== "time";
+  $("focusTime").required = v === "time";
+  $("dialWrap").hidden = v !== "custom";
+}
+$("focusChoice").onchange = syncChoice;
 function showTimer(active) {
   root.toggleAttribute("data-focusing",Boolean(active));
   $("focusForm").hidden = Boolean(active);
@@ -69,7 +129,7 @@ function showTimer(active) {
   $("activeFocus").hidden = !active;
   $("activeTitle").textContent = active?.title || "";
   const remaining = active ? Math.max(0,Math.ceil((active.end-Date.now())/1000)) : 0;
-  $("focusDigits").textContent = active ? Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0") : "25:00";
+  $("focusDigits").textContent = active ? (remaining >= 3600 ? Math.floor(remaining/3600)+":"+String(Math.floor(remaining%3600/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0") : Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0")) : formatMinutes(focusMinutes);
   if (active) dial.dataset.focusMarks = Math.min(60,Math.ceil(remaining*60000/(active.end-active.start)));
   else delete dial.dataset.focusMarks;
   dial.dispatchEvent(new Event("countdownchange"));
@@ -117,22 +177,22 @@ function tick() {
   if (active && active.end <= Date.now()) { finish(active.id,true); return; }
   showTimer(active);
 }
-$("quickFocus").onclick = () => start($("focusTitle").value,"25","");
+$("quickFocus").onclick = () => start($("focusTitle").value,String(focusMinutes),"");
 $("adjustFocus").onclick = () => {
   const details=$("focusSettings");
   details.open=true;
   $("focusTitle").focus();
 };
-$("focusForm").onsubmit = e => { e.preventDefault(); start($("focusTitle").value,$("focusChoice").value,$("focusTime").value); };
+$("focusForm").onsubmit = e => { e.preventDefault(); const v = $("focusChoice").value; start($("focusTitle").value, v === "custom" ? String(focusMinutes) : v, $("focusTime").value); };
 $("finishFocus").onclick = () => {const active = read(activeKey); if(active) finish(active.id,false);};
-document.addEventListener("desktaskfocus",e => start(e.detail,"25",""));
+document.addEventListener("desktaskfocus",e => start(e.detail,String(focusMinutes),""));
 document.addEventListener("deskschedule",updateSchedule);
 document.addEventListener("visibilitychange",() => { if(!document.hidden){ tick(); updateSchedule(); } });
 window.addEventListener("pageshow",() => {tick(); updateSchedule();});
 window.addEventListener("storage",e => {
   if (!e.key || e.key === activeKey || e.key.startsWith(historyPrefix)) { tick(); updateRecap(); }
 });
-updateSchedule(); tick();
+syncChoice(); renderDial(); updateSchedule(); tick();
 setInterval(() => { if(!document.hidden)tick(); },1000);
 
 $("saveRecap").onclick = async () => {
