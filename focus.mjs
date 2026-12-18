@@ -1,5 +1,5 @@
-import {day} from "./model.mjs";
-import {deadline, todayRecord} from "./focus-model.mjs";
+import {day} from "./model.mjs?v=20261218c";
+import {deadline, todayRecord} from "./focus-model.mjs?v=20261218c";
 
 const $ = id => document.getElementById(id);
 const root = document.documentElement;

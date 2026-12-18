@@ -1,4 +1,4 @@
-import {DAY, midnight} from "./model.mjs";
+import {DAY, midnight} from "./model.mjs?v=20261218c";
 
 export function deadline(choice, now, next, time) {
   if (/^\d+$/.test(choice)) { const m = Math.min(240, Number(choice)); return m >= 1 ? now + m * 60000 : null; }
